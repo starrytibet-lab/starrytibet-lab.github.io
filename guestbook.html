@@ -1,0 +1,140 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>杨飞作品留言板 - 999kg.com</title>
+<style>
+  body { background:#111; color:#ccc; font-family:Tahoma,Verdana,Arial,"Microsoft YaHei",sans-serif; max-width:860px; margin:24px auto; padding:0 16px; line-height:1.65; }
+  a { color:#ffcc33; text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  .header { background:#222; border:1px solid #444; padding:18px 22px; margin-bottom:20px; }
+  .header h1 { color:#ffcc33; font-size:22px; margin:0 0 8px; }
+  .meta-top { color:#9e9278; font-size:13px; }
+  .form-box { background:#1e1e1e; border:1px solid #444; padding:18px 22px; margin-bottom:24px; }
+  .form-box h2 { color:#ffcc33; font-size:16px; margin:0 0 12px; }
+  .form-row { margin-bottom:10px; }
+  .form-row label { display:inline-block; width:70px; color:#bfb295; font-size:14px; }
+  .form-row input, .form-row textarea { width:calc(100% - 82px); max-width:520px; box-sizing:border-box; padding:8px 10px; background:#111; color:#fff; border:1px solid #555; font-family:inherit; font-size:14px; }
+  .form-row textarea { width:100%; max-width:100%; height:90px; margin-top:4px; }
+  .btn { background:#ffcc33; color:#111; border:none; padding:9px 22px; font-weight:bold; cursor:pointer; font-size:14px; }
+  .btn:hover { background:#e6b800; }
+  .btn:disabled { background:#666; color:#aaa; cursor:not-allowed; }
+  #status { margin-left:12px; font-size:13px; color:#ffcc33; }
+  .entry { background:#262626; border:1px solid #3c3c3c; margin-bottom:16px; padding:14px 18px; }
+  .meta { color:#9e9278; font-size:13px; border-bottom:1px solid #3a3a3a; padding-bottom:8px; margin-bottom:10px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+  .meta b { color:#bfb295; }
+  .msg { color:#ffcc33; font-size:15px; white-space:pre-wrap; word-wrap:break-word; }
+  .reply { color:#f0b500; background:#1c1a14; border-left:3px solid #f0b500; padding:10px 14px; margin-top:12px; font-size:14px; white-space:pre-wrap; }
+  .pager { text-align:center; margin:24px 0; }
+  .pager button { background:#222; color:#ffcc33; border:1px solid #555; padding:7px 14px; margin:0 4px; cursor:pointer; }
+  .pager button:disabled { color:#666; border-color:#333; cursor:not-allowed; }
+  .pager span { color:#9e9278; font-size:14px; margin:0 10px; }
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>杨飞作品留言板</h1>
+  <div class="meta-top">
+    <a href="/">返回首页</a> | <a href="/guestbook-archive.html">历史纯静态存档（可全文搜索）</a>
+    · <span id="total-info">正在加载留言总数...</span>
+  </div>
+</div>
+
+<div class="form-box">
+  <h2>发表新留言</h2>
+  <form id="gb-form">
+    <div class="form-row"><label for="name">姓名 *</label><input id="name" type="text" required maxlength="60" placeholder="请输入您的姓名或昵称"></div>
+    <div class="form-row"><label for="email">邮箱</label><input id="email" type="email" maxlength="100" placeholder="选填（不会公开显示）"></div>
+    <div class="form-row"><label for="homepage">主页</label><input id="homepage" type="url" maxlength="150" placeholder="选填，如 https://..."></div>
+    <div class="form-row"><textarea id="content" required maxlength="3000" placeholder="请输入留言内容..."></textarea></div>
+    <div><button class="btn" id="submit-btn" type="submit">提交留言</button><span id="status"></span></div>
+  </form>
+</div>
+
+<div id="list"><p style="color:#9e9278;">正在加载留言...</p></div>
+<div class="pager" id="pager"></div>
+
+<script>
+const API = "https://gb.999kg.com/api/messages";
+let currentPage = 1;
+const pageSize = 20;
+
+function esc(s) {
+  return String(s || "").replace(/[&<>"']/g, c => ({ "&":"&", "<":"<", ">":">", '"':""", "'":"'" }[c]));
+}
+
+async function loadMessages(page = 1) {
+  currentPage = page;
+  const listEl = document.getElementById("list");
+  const pagerEl = document.getElementById("pager");
+  listEl.innerHTML = '<p style="color:#9e9278;">正在加载第 ' + page + ' 页...</p>';
+  try {
+    const res = await fetch(`${API}?page=${page}&limit=${pageSize}`);
+    const data = await res.json();
+    const items = Array.isArray(data) ? data : (data.messages || data.data || data.results || []);
+    const total = data.total ?? data.count ?? items.length;
+    document.getElementById("total-info").textContent = `共 ${total} 条留言`;
+
+    if (!items.length) {
+      listEl.innerHTML = '<p style="color:#9e9278;">暂无留言。</p>';
+      pagerEl.innerHTML = "";
+      return;
+    }
+
+    listEl.innerHTML = items.map(m => {
+      const nameHtml = m.homepage ? `<a href="${esc(m.homepage)}" target="_blank" rel="nofollow">${esc(m.name)}</a>` : esc(m.name);
+      const replyHtml = m.reply ? `<div class="reply"><b>站长回复：</b>${esc(m.reply)}${m.reply_date ? " (" + esc(m.reply_date) + ")" : ""}</div>` : "";
+      return `<div class="entry">
+        <div class="meta"><span><b>第 ${esc(m.id)} 楼</b> · 姓名：<b>${nameHtml}</b></span><span>${esc(m.created_at || m.date || "")}</span></div>
+        <div class="msg">${esc(m.content || m.message || "")}</div>
+        ${replyHtml}
+      </div>`;
+    }).join("");
+
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    pagerEl.innerHTML = `
+      <button onclick="loadMessages(1)" ${page <= 1 ? "disabled" : ""}>首页</button>
+      <button onclick="loadMessages(${page - 1})" ${page <= 1 ? "disabled" : ""}>上一页</button>
+      <span>第 ${page} / ${totalPages} 页</span>
+      <button onclick="loadMessages(${page + 1})" ${page >= totalPages ? "disabled" : ""}>下一页</button>
+      <button onclick="loadMessages(${totalPages})" ${page >= totalPages ? "disabled" : ""}>末页</button>
+    `;
+  } catch (err) {
+    listEl.innerHTML = '<p style="color:#ff6666;">加载失败：' + esc(err.message) + '</p>';
+  }
+}
+
+document.getElementById("gb-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById("submit-btn");
+  const status = document.getElementById("status");
+  btn.disabled = true;
+  status.textContent = "正在提交...";
+  try {
+    const payload = {
+      name: document.getElementById("name").value.trim(),
+      email: document.getElementById("email").value.trim(),
+      homepage: document.getElementById("homepage").value.trim(),
+      content: document.getElementById("content").value.trim()
+    };
+    const res = await fetch(API, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    document.getElementById("content").value = "";
+    status.textContent = "留言发布成功！";
+    loadMessages(1);
+  } catch (err) {
+    status.textContent = "提交失败：" + err.message;
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+loadMessages(1);
+</script>
+</body>
+</html>
