@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -56,82 +56,100 @@
 <div class="pager" id="pager"></div>
 
 <script>
-const API = "https://gb.999kg.com/api/messages";
-let currentPage = 1;
-const pageSize = 20;
+var API = "https://gb.999kg.com/api/messages";
+var currentPage = 1;
+var pageSize = 20;
 
 function esc(s) {
-  return String(s || "").replace(/[&<>"']/g, c => ({ "&":"&", "<":"<", ">":">", '"':""", "'":"'" }[c]));
+  return String(s || "")
+    .replace(/&/g, "&")
+    .replace(/</g, "<")
+    .replace(/>/g, ">")
+    .replace(/"/g, """)
+    .replace(/'/g, "'");
 }
 
-async function loadMessages(page = 1) {
+function loadMessages(page) {
+  if (!page) page = 1;
   currentPage = page;
-  const listEl = document.getElementById("list");
-  const pagerEl = document.getElementById("pager");
-  listEl.innerHTML = '<p style="color:#9e9278;">正在加载第 ' + page + ' 页...</p>';
-  try {
-    const res = await fetch(`${API}?page=${page}&limit=${pageSize}`);
-    const data = await res.json();
-    const items = Array.isArray(data) ? data : (data.items || data.messages || data.data || data.results || []);
-    const total = data.total ?? data.count ?? items.length;
-    document.getElementById("total-info").textContent = `共 ${total} 条留言`;
+  var listEl = document.getElementById("list");
+  var pagerEl = document.getElementById("pager");
+  listEl.innerHTML = "<p style='color:#9e9278;'>正在加载第 " + page + " 页...</p>";
 
-    if (!items.length) {
-      listEl.innerHTML = '<p style="color:#9e9278;">暂无留言。</p>';
-      pagerEl.innerHTML = "";
-      return;
-    }
+  fetch(API + "?page=" + page + "&limit=" + pageSize)
+    .then(function(res) { return res.json(); })
+    .then(function(data) {
+      var items = Array.isArray(data) ? data : (data.items || data.messages || data.data || data.results || []);
+      var total = (data.total !== undefined) ? data.total : ((data.count !== undefined) ? data.count : items.length);
+      document.getElementById("total-info").textContent = "共 " + total + " 条留言";
 
-    listEl.innerHTML = items.map(m => {
-      const nameHtml = m.homepage ? `<a href="${esc(m.homepage)}" target="_blank" rel="nofollow">${esc(m.name)}</a>` : esc(m.name);
-      const replyHtml = m.reply ? `<div class="reply"><b>站长回复：</b>${esc(m.reply)}${m.reply_date ? " (" + esc(m.reply_date) + ")" : ""}</div>` : "";
-      return `<div class="entry">
-        <div class="meta"><span><b>第 ${esc(m.id)} 楼</b> · 姓名：<b>${nameHtml}</b></span><span>${esc(m.created_at || m.date || "")}</span></div>
-        <div class="msg">${esc(m.content || m.message || "")}</div>
-        ${replyHtml}
-      </div>`;
-    }).join("");
+      if (!items.length) {
+        listEl.innerHTML = "<p style='color:#9e9278;'>暂无留言。</p>";
+        pagerEl.innerHTML = "";
+        return;
+      }
 
-    const totalPages = Math.max(1, Math.ceil(total / pageSize));
-    pagerEl.innerHTML = `
-      <button onclick="loadMessages(1)" ${page <= 1 ? "disabled" : ""}>首页</button>
-      <button onclick="loadMessages(${page - 1})" ${page <= 1 ? "disabled" : ""}>上一页</button>
-      <span>第 ${page} / ${totalPages} 页</span>
-      <button onclick="loadMessages(${page + 1})" ${page >= totalPages ? "disabled" : ""}>下一页</button>
-      <button onclick="loadMessages(${totalPages})" ${page >= totalPages ? "disabled" : ""}>末页</button>
-    `;
-  } catch (err) {
-    listEl.innerHTML = '<p style="color:#ff6666;">加载失败：' + esc(err.message) + '</p>';
-  }
+      var html = "";
+      for (var i = 0; i < items.length; i++) {
+        var m = items[i];
+        var nameHtml = m.homepage
+          ? "<a href='" + esc(m.homepage) + "' target='_blank' rel='nofollow'>" + esc(m.name) + "</a>"
+          : esc(m.name);
+        var replyHtml = m.reply
+          ? "<div class='reply'><b>站长回复：</b>" + esc(m.reply) + (m.reply_date ? " (" + esc(m.reply_date) + ")" : "") + "</div>"
+          : "";
+        html += "<div class='entry'>"
+          + "<div class='meta'><span><b>第 " + esc(m.id) + " 楼</b> · 姓名：<b>" + nameHtml + "</b></span><span>" + esc(m.created_at || m.date || "") + "</span></div>"
+          + "<div class='msg'>" + esc(m.content || m.message || "") + "</div>"
+          + replyHtml
+          + "</div>";
+      }
+      listEl.innerHTML = html;
+
+      var totalPages = Math.max(1, Math.ceil(total / pageSize));
+      pagerEl.innerHTML = ""
+        + "<button onclick='loadMessages(1)'" + (page <= 1 ? " disabled" : "") + ">首页</button>"
+        + "<button onclick='loadMessages(" + (page - 1) + ")'" + (page <= 1 ? " disabled" : "") + ">上一页</button>"
+        + "<span>第 " + page + " / " + totalPages + " 页</span>"
+        + "<button onclick='loadMessages(" + (page + 1) + ")'" + (page >= totalPages ? " disabled" : "") + ">下一页</button>"
+        + "<button onclick='loadMessages(" + totalPages + ")'" + (page >= totalPages ? " disabled" : "") + ">末页</button>";
+    })
+    .catch(function(err) {
+      listEl.innerHTML = "<p style='color:#ff6666;'>加载失败：" + esc(err.message) + "</p>";
+    });
 }
 
-document.getElementById("gb-form").addEventListener("submit", async (e) => {
+document.getElementById("gb-form").addEventListener("submit", function(e) {
   e.preventDefault();
-  const btn = document.getElementById("submit-btn");
-  const status = document.getElementById("status");
+  var btn = document.getElementById("submit-btn");
+  var status = document.getElementById("status");
   btn.disabled = true;
   status.textContent = "正在提交...";
-  try {
-    const payload = {
-      name: document.getElementById("name").value.trim(),
-      email: document.getElementById("email").value.trim(),
-      homepage: document.getElementById("homepage").value.trim(),
-      content: document.getElementById("content").value.trim()
-    };
-    const res = await fetch(API, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
+
+  var payload = {
+    name: document.getElementById("name").value.trim(),
+    email: document.getElementById("email").value.trim(),
+    homepage: document.getElementById("homepage").value.trim(),
+    content: document.getElementById("content").value.trim()
+  };
+
+  fetch(API, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  })
+    .then(function(res) {
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      document.getElementById("content").value = "";
+      status.textContent = "留言发布成功！";
+      loadMessages(1);
+    })
+    .catch(function(err) {
+      status.textContent = "提交失败：" + err.message;
+    })
+    .finally(function() {
+      btn.disabled = false;
     });
-    if (!res.ok) throw new Error("HTTP " + res.status);
-    document.getElementById("content").value = "";
-    status.textContent = "留言发布成功！";
-    loadMessages(1);
-  } catch (err) {
-    status.textContent = "提交失败：" + err.message;
-  } finally {
-    btn.disabled = false;
-  }
 });
 
 loadMessages(1);
