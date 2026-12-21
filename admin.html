@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>留言板管理后台 - 999kg.com</title>
+<style>
+  body { background:#111; color:#ccc; font-family:Tahoma,Verdana,Arial,"Microsoft YaHei",sans-serif; max-width:860px; margin:24px auto; padding:0 16px; line-height:1.65; }
+  a { color:#ffcc33; text-decoration:none; }
+  .header { background:#222; border:1px solid #444; padding:16px 20px; margin-bottom:20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; }
+  .header h1 { color:#ffcc33; font-size:20px; margin:0; }
+  .auth-box { background:#1e1e1e; border:1px solid #444; padding:14px 20px; margin-bottom:20px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .auth-box input { padding:7px 10px; background:#111; color:#fff; border:1px solid #555; font-size:14px; width:220px; }
+  .btn { background:#ffcc33; color:#111; border:none; padding:7px 16px; font-weight:bold; cursor:pointer; font-size:14px; }
+  .btn-del { background:#b33939; color:#fff; border:none; padding:6px 14px; cursor:pointer; font-size:13px; margin-left:8px; }
+  .btn-del:hover { background:#d63031; }
+  .btn-save { background:#218c74; color:#fff; border:none; padding:6px 14px; cursor:pointer; font-size:13px; }
+  .btn-save:hover { background:#33d9b2; color:#111; }
+  .entry { background:#262626; border:1px solid #3c3c3c; margin-bottom:16px; padding:14px 18px; }
+  .meta { color:#9e9278; font-size:13px; border-bottom:1px solid #3a3a3a; padding-bottom:6px; margin-bottom:10px; display:flex; justify-content:space-between; flex-wrap:wrap; }
+  .msg { color:#ffcc33; font-size:15px; white-space:pre-wrap; word-wrap:break-word; margin-bottom:12px; }
+  textarea { width:100%; box-sizing:border-box; height:64px; padding:8px; background:#111; color:#eee; border:1px solid #555; font-family:inherit; font-size:14px; margin-bottom:8px; }
+  .pager { text-align:center; margin:24px 0; }
+  .pager button { background:#222; color:#ffcc33; border:1px solid #555; padding:7px 14px; margin:0 4px; cursor:pointer; }
+  .pager button:disabled { color:#666; border-color:#333; cursor:not-allowed; }
+  .pager span { color:#9e9278; font-size:14px; margin:0 10px; }
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>留言板管理后台</h1>
+  <div><a href="/guestbook.html" target="_blank">查看前台留言板</a> | <a href="/">返回首页</a></div>
+</div>
+
+<div class="auth-box">
+  <label for="pass">站长密码：</label>
+  <input id="pass" type="password" placeholder="输入 Cloudflare 里的 ADMIN_PASS">
+  <button class="btn" onclick="savePass()">记住密码</button>
+  <span id="pass-status" style="color:#ffcc33;font-size:13px;"></span>
+</div>
+
+<div id="list"><p style="color:#9e9278;">正在加载留言...</p></div>
+<div class="pager" id="pager"></div>
+
+<script>
+var API = "https://gb.999kg.com/api/messages";
+var currentPage = 1;
+var pageSize = 20;
+
+// 页面打开时自动读取本地记住的密码
+document.getElementById("pass").value = localStorage.getItem("gb_admin_pass") || "";
+
+function savePass() {
+  var p = document.getElementById("pass").value.trim();
+  localStorage.setItem("gb_admin_pass", p);
+  document.getElementById("pass-status").textContent = p ? "已记住（仅保存在本机浏览器）" : "已清除";
+}
+
+function getPass() {
+  return document.getElementById("pass").value.trim();
+}
+
+function esc(s) {
+  var d = document.createElement("div");
+  d.textContent = String(s || "");
+  return d.innerHTML;
+}
+
+function loadMessages(page) {
+  currentPage = page || 1;
+  var listEl = document.getElementById("list");
+  listEl.innerHTML = "<p style='color:#9e9278;'>正在加载第 " + currentPage + " 页...</p>";
+
+  fetch(API + "?page=" + currentPage + "&limit=" + pageSize)
+    .then(function(res) { return res.json(); })
+    .then(function(data) {
+      var items = data.items || [];
+      var total = data.total || 0;
+      if (!items.length) {
+        listEl.innerHTML = "<p style='color:#9e9278;'>暂无留言</p>";
+        return;
+      }
+      var out = "";
+      for (var i = 0; i < items.length; i++) {
+        var m = items[i];
+        out += "<div class='entry' id='entry-" + m.id + "'>"
+          + "<div class='meta'><span><b>#" + esc(m.id) + "</b> · <b>" + esc(m.name) + "</b></span><span>" + esc(m.created_at || "") + "</span></div>"
+          + "<div class='msg'>" + esc(m.content || "") + "</div>"
+          + "<textarea id='reply-" + m.id + "' placeholder='在此输入或修改站长回复（留空保存即清除回复）...'>" + esc(m.reply || "") + "</textarea>"
+          + "<div>"
+          + "<button class='btn-save' onclick='saveReply(" + m.id + ")'>保存回复</button>"
+          + "<button class='btn-del' onclick='delMsg(" + m.id + ")'>删除此条留言</button>"
+          + "<span id='msg-status-" + m.id + "' style='margin-left:10px;font-size:13px;color:#ffcc33;'></span>"
+          + "</div></div>";
+      }
+      listEl.innerHTML = out;
+
+      var totalPages = Math.max(1, Math.ceil(total / pageSize));
+      document.getElementById("pager").innerHTML = ""
+        + "<button onclick='loadMessages(1)'" + (currentPage <= 1 ? " disabled" : "") + ">首页</button>"
+        + "<button onclick='loadMessages(" + (currentPage - 1) + ")'" + (currentPage <= 1 ? " disabled" : "") + ">上一页</button>"
+        + "<span>" + currentPage + " / " + totalPages + "（共 " + total + " 条）</span>"
+        + "<button onclick='loadMessages(" + (currentPage + 1) + ")'" + (currentPage >= totalPages ? " disabled" : "") + ">下一页</button>"
+        + "<button onclick='loadMessages(" + totalPages + ")'" + (currentPage >= totalPages ? " disabled" : "") + ">末页</button>";
+    })
+    .catch(function(err) {
+      listEl.innerHTML = "<p style='color:#ff6666;'>加载失败: " + esc(err.message) + "</p>";
+    });
+}
+
+function saveReply(id) {
+  var pass = getPass();
+  if (!pass) { alert("请先在顶部输入站长密码！"); return; }
+  var reply = document.getElementById("reply-" + id).value.trim();
+  var st = document.getElementById("msg-status-" + id);
+  st.textContent = "保存中...";
+
+  fetch(API + "/" + id, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer " + pass
+    },
+    body: JSON.stringify({ reply: reply })
+  })
+    .then(function(res) { return res.json().then(function(d) { return { ok: res.ok, data: d }; }); })
+    .then(function(r) {
+      if (!r.ok) throw new Error(r.data.error || "密码错误或请求失败");
+      st.textContent = "回复已保存！";
+    })
+    .catch(function(err) {
+      st.textContent = "失败: " + err.message;
+    });
+}
+
+function delMsg(id) {
+  var pass = getPass();
+  if (!pass) { alert("请先在顶部输入站长密码！"); return; }
+  if (!confirm("确定要永久删除留言 #" + id + " 吗？")) return;
+
+  fetch(API + "/" + id, {
+    method: "DELETE",
+    headers: { "Authorization": "Bearer " + pass }
+  })
+    .then(function(res) { return res.json().then(function(d) { return { ok: res.ok, data: d }; }); })
+    .then(function(r) {
+      if (!r.ok) throw new Error(r.data.error || "密码错误或删除失败");
+      var el = document.getElementById("entry-" + id);
+      if (el) el.remove();
+    })
+    .catch(function(err) {
+      alert("删除失败: " + err.message);
+    });
+}
+
+loadMessages(1);
+</script>
+</body>
+</html>
