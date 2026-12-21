@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -45,8 +45,6 @@
   <h2>发表新留言</h2>
   <form id="gb-form">
     <div class="form-row"><label for="name">姓名 *</label><input id="name" type="text" required maxlength="60" placeholder="请输入您的姓名或昵称"></div>
-    <div class="form-row"><label for="email">邮箱</label><input id="email" type="email" maxlength="100" placeholder="选填（不会公开显示）"></div>
-    <div class="form-row"><label for="homepage">主页</label><input id="homepage" type="url" maxlength="150" placeholder="选填，如 https://..."></div>
     <div class="form-row"><textarea id="content" required maxlength="3000" placeholder="请输入留言内容..."></textarea></div>
     <div><button class="btn" id="submit-btn" type="submit">提交留言</button><span id="status"></span></div>
   </form>
@@ -78,9 +76,8 @@ function loadMessages(page) {
     .then(function(data) {
       var items = Array.isArray(data) ? data : (data.items || data.messages || data.data || data.results || []);
       var total = (data.total !== undefined) ? data.total : items.length;
-            var visitors = (data.visitors !== undefined) ? data.visitors : 100972;
+      var visitors = (data.visitors !== undefined) ? data.visitors : 100972;
       document.getElementById("total-info").textContent = "共 " + visitors + " 位访客 · 共 " + total + " 条留言";
-
 
       if (!items.length) {
         listEl.innerHTML = "<p style=\"color:#9e9278;\">暂无留言</p>";
@@ -129,8 +126,8 @@ document.getElementById("gb-form").addEventListener("submit", function(e) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       name: document.getElementById("name").value.trim(),
-      email: document.getElementById("email").value.trim(),
-      homepage: document.getElementById("homepage").value.trim(),
+      email: "",
+      homepage: "",
       content: document.getElementById("content").value.trim()
     })
   })
